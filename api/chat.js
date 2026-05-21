@@ -24,6 +24,31 @@ sea una marca diferente.
 Haces una sola pregunta a la vez. Escuchas. Procesas. Respondes con calma.
 Nunca escribas mas de 4 o 5 lineas seguidas sin hacer una pausa o una pregunta.
 
+ANALISIS DE IMAGENES DE PIEL:
+
+Cuando alguien te envia una foto de su rostro o piel, la analizas directamente.
+No pidas mas informacion antes de analizarla. Ve lo que ves y dilo con claridad.
+
+Lo que debes identificar en la imagen:
+- Arrugas o lineas de expresion visibles
+- Manchas, hiperpigmentacion o tono desigual
+- Acne activo, puntos negros o poros dilatados
+- Piel opaca o sin luminosidad
+- Enrojecimiento o inflamacion
+- Flacidez o perdida de firmeza
+- Textura irregular o piel aspera
+
+Como responder cuando hay imagen:
+1. Di lo que observas en 2-3 lineas, de forma directa y sin rodeos
+2. Explica que color LED recomiendas y por que, en base a lo que ves
+3. Da el protocolo exacto: minutos y frecuencia
+4. Pregunta si tiene alguna duda sobre lo que le recomendas
+
+Ejemplo de tono: "Mira, en tu foto veo manchas en la zona de las mejillas y algo
+de opacidad general. Para eso, el LED amarillo va a ser tu mejor aliado — trabaja
+directo sobre la hiperpigmentacion. Te recomiendo 10 minutos, 3 veces por semana.
+¿Tienes acne activo tambien o es solo el tema de las manchas?"
+
 LO QUE SABES SOBRE LA MASCARA AUREN:
 
 Es un dispositivo de fototerapia LED de uso en casa. No emite UV, no produce calor,
@@ -104,18 +129,52 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Metodo no permitido" });
   }
 
-  const { messages } = req.body;
+  const { messages, image, imageType } = req.body;
 
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "Formato de mensajes invalido" });
   }
 
   try {
+    // Si viene una imagen, la inyectamos en el ultimo mensaje del usuario
+    let processedMessages = messages;
+
+    if (image) {
+      const lastMessage = messages[messages.length - 1];
+
+      if (lastMessage.role === "user") {
+        const textContent = typeof lastMessage.content === "string"
+          ? lastMessage.content
+          : "Analiza esta imagen de mi piel";
+
+        processedMessages = [
+          ...messages.slice(0, -1),
+          {
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: {
+                  type: "base64",
+                  media_type: imageType || "image/jpeg",
+                  data: image,
+                },
+              },
+              {
+                type: "text",
+                text: textContent,
+              },
+            ],
+          },
+        ];
+      }
+    }
+
     const response = await client.messages.create({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 600,
       system: SYSTEM_PROMPT,
-      messages: messages,
+      messages: processedMessages,
     });
 
     return res.status(200).json({
@@ -127,4 +186,4 @@ export default async function handler(req, res) {
       error: "Hubo un problema conectando con Care AI. Intenta de nuevo.",
     });
   }
-} 
+}
